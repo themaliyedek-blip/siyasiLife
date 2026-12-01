@@ -43,7 +43,7 @@ npm test                      # testler (TEST_DATABASE_URL gerekir)
 
 ## 4. Railway'e dağıtım
 
-1. Kodu bir GitHub deposuna yükleyin (`.env` yüklenmez, `.gitignore`'dadır).
+1. Kodu bir GitHub deposuna yükleyin (`.env` yüklenmez, `.gitignore`'dadır). **Klasörlerin (`prisma/`, `src/`, `public/`) de yüklendiğini kontrol edin;** web arayüzünden yüklerken yalnızca dosyaları değil klasörleri de sürükleyin ya da `git push` kullanın.
 2. Railway → **New Project → Deploy from GitHub repo**.
 3. Aynı projede **+ New → Database → PostgreSQL** ekleyin.
 4. Bot servisinde **Variables**:

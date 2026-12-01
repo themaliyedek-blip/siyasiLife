@@ -5,11 +5,11 @@
   "main": "dist/index.js",
   "scripts": {
     "test": "vitest run",
-    "build": "prisma generate && tsc",
+    "build": "npm run check:files && prisma generate && tsc",
     "start": "prisma migrate deploy && node dist/index.js",
     "dev": "tsx watch src/index.ts",
     "typecheck": "tsc --noEmit",
-    "postinstall": "prisma generate",
+    "check:files": "node -e \"const f=require('fs');const m=['prisma/schema.prisma','src/index.ts'].filter(x=>!f.existsSync(x));if(m.length){console.error('HATA: eksik dosya/klasor: '+m.join(', ')+' (klasorler depoya yuklenmemis olabilir)');process.exit(1)}\"",
     "seed": "tsx src/seed.ts"
   },
   "keywords": [],

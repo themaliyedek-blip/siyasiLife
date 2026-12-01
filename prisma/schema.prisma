@@ -1,0 +1,283 @@
+generator client {
+  provider = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── Roller / Personel ─────────────
+
+enum Role {
+  KURUCU
+  YT_BASKANI
+  YT_BASKAN_YARDIMCISI
+  DESTEK_SORUMLUSU
+  DESTEK_PERSONELI
+  DUYURU_SORUMLUSU
+  MODERATOR
+}
+
+model RolePermission {
+  role       Role
+  permission String
+
+  @@id([role, permission])
+}
+
+model Staff {
+  id               Int      @id @default(autoincrement())
+  telegramId       BigInt   @unique
+  username         String?
+  name             String
+  role             Role
+  active           Boolean  @default(true)
+  /// Personelin şu an mesajlaştığı ticket (DM'deki mesajlar bu ticket'a gider)
+  activeTicketId   Int?
+  createdAt        DateTime @default(now())
+  removedAt        DateTime?
+
+  ownedTickets     Ticket[]         @relation("TicketOwner")
+  messages         TicketMessage[]
+  tasksAssigned    Task[]           @relation("TaskAssignee")
+  tasksCreated     Task[]           @relation("TaskCreator")
+  leaves           LeaveRequest[]
+  audit            AuditLog[]
+}
+
+// ───────────── Ticket ─────────────
+
+enum TicketCategory {
+  TEKNIK_DESTEK
+  OYUN_ICI_SORUN
+  OYUNCU_SIKAYETI
+  YETKILI_SIKAYETI
+  ONERI
+  HESAP_SORUNU
+  DIGER
+}
+
+enum TicketStatus {
+  YENI
+  SAHIPLENILDI
+  CEVAP_BEKLENIYOR
+  ISLEMDE
+  COZULDU
+  KAPATILDI
+}
+
+model Ticket {
+  id               Int            @id @default(autoincrement())
+  /// Oyuncuya gösterilen benzersiz kimlik, ör. SL-000123
+  publicId         String         @unique
+  playerTelegramId BigInt
+  playerUsername   String?
+  playerName       String
+  category         TicketCategory
+  subject          String
+  status           TicketStatus   @default(YENI)
+  ownerId          Int?
+  owner            Staff?         @relation("TicketOwner", fields: [ownerId], references: [id])
+  claimedAt        DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  closedAt         DateTime?
+  forceClosed      Boolean        @default(false)
+
+  messages         TicketMessage[]
+
+  @@index([status])
+  @@index([ownerId])
+  @@index([playerTelegramId])
+}
+
+model TicketMessage {
+  id         Int      @id @default(autoincrement())
+  ticketId   Int
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  fromPlayer Boolean
+  staffId    Int?
+  staff      Staff?   @relation(fields: [staffId], references: [id])
+  text       String?
+  fileId     String?
+  fileKind   String?
+  createdAt  DateTime @default(now())
+
+  @@index([ticketId])
+}
+
+// ───────────── Zamanlanmış mesaj / Duyuru ─────────────
+
+enum Repeat {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum ScheduleStatus {
+  ACTIVE
+  DONE
+  CANCELLED
+}
+
+model TargetGroup {
+  id     Int    @id @default(autoincrement())
+  title  String
+  chatId BigInt @unique
+}
+
+model ScheduledMessage {
+  id              Int            @id @default(autoincrement())
+  createdById     Int
+  targetChatId    BigInt
+  /// İçerik, yetkilinin bota DM'den gönderdiği mesajdır; copyMessage ile
+  /// biçim, fotoğraf, video ve belge aynen korunur.
+  sourceChatId    BigInt
+  sourceMessageId Int
+  buttons         Json?
+  pin             Boolean        @default(false)
+  runAt           DateTime
+  repeat          Repeat         @default(NONE)
+  status          ScheduleStatus @default(ACTIVE)
+  lockedAt        DateTime?
+  lastRunAt       DateTime?
+  createdAt       DateTime       @default(now())
+
+  history         SentMessage[]
+
+  @@index([status, runAt])
+}
+
+model SentMessage {
+  id           Int               @id @default(autoincrement())
+  scheduledId  Int?
+  scheduled    ScheduledMessage? @relation(fields: [scheduledId], references: [id], onDelete: SetNull)
+  chatId       BigInt
+  messageId    Int?
+  /// "scheduled" | "broadcast"
+  kind         String
+  sentById     Int?
+  ok           Boolean           @default(true)
+  error        String?
+  sentAt       DateTime          @default(now())
+
+  @@index([sentAt])
+}
+
+// ───────────── Personel işlemleri ─────────────
+
+enum TaskStatus {
+  ACIK
+  TAMAMLANDI
+  IPTAL
+}
+
+model Task {
+  id           Int        @id @default(autoincrement())
+  title        String
+  assigneeId   Int
+  assignee     Staff      @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  createdById  Int
+  createdBy    Staff      @relation("TaskCreator", fields: [createdById], references: [id])
+  status       TaskStatus @default(ACIK)
+  dueAt        DateTime?
+  createdAt    DateTime   @default(now())
+  doneAt       DateTime?
+}
+
+enum RequestStatus {
+  BEKLIYOR
+  ONAYLANDI
+  REDDEDILDI
+}
+
+model LeaveRequest {
+  id         Int           @id @default(autoincrement())
+  staffId    Int
+  staff      Staff         @relation(fields: [staffId], references: [id])
+  fromDate   DateTime
+  toDate     DateTime
+  reason     String
+  status     RequestStatus @default(BEKLIYOR)
+  decidedBy  Int?
+  createdAt  DateTime      @default(now())
+  decidedAt  DateTime?
+}
+
+model StaffApplication {
+  id               Int           @id @default(autoincrement())
+  telegramId       BigInt
+  username         String?
+  name             String
+  text             String
+  status           RequestStatus @default(BEKLIYOR)
+  decidedBy        Int?
+  createdAt        DateTime      @default(now())
+  decidedAt        DateTime?
+}
+
+// ───────────── Ek modüller ─────────────
+
+model Meeting {
+  id          Int      @id @default(autoincrement())
+  title       String
+  startsAt    DateTime
+  chatId      BigInt?
+  createdById Int
+  createdAt   DateTime @default(now())
+}
+
+/// Otomatik hatırlatmalar (toplantı, görev vb.). Zamanlayıcı tarafından gönderilir.
+model Reminder {
+  id        Int       @id @default(autoincrement())
+  chatId    BigInt
+  text      String
+  runAt     DateTime
+  sentAt    DateTime?
+  lockedAt  DateTime?
+
+  @@index([sentAt, runAt])
+}
+
+model Poll {
+  id          Int      @id @default(autoincrement())
+  chatId      BigInt
+  messageId   Int?
+  question    String
+  options     Json
+  createdById Int
+  createdAt   DateTime @default(now())
+}
+
+// ───────────── Sistem ─────────────
+
+model AuditLog {
+  id           Int      @id @default(autoincrement())
+  actorId      Int?
+  actor        Staff?   @relation(fields: [actorId], references: [id])
+  actorTgId    BigInt?
+  action       String
+  entity       String
+  entityId     String?
+  meta         Json?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+/// Kalıcı sohbet durumu (sihirbazlar). Bot yeniden başlasa da kaybolmaz.
+model UserState {
+  telegramId BigInt   @id
+  state      String
+  data       Json     @default("{}")
+  updatedAt  DateTime @updatedAt
+}
+
+model Setting {
+  key   String @id
+  value String
+}
