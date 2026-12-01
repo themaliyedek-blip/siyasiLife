@@ -61,6 +61,16 @@ npm test                      # testler (TEST_DATABASE_URL gerekir)
 
 **Yeniden başlatma dayanıklılığı:** zamanlanmış mesajlar, hatırlatmalar, sihirbaz adımları ve ticket sohbet durumu veritabanındadır. Bot kapalıyken zamanı geçen mesajlar açılışta hemen gönderilir; tekrarlı mesajlar kaçan tekrarları toplu atmak yerine ilk gelecek zamana ilerler.
 
+## Bot cevap vermiyorsa (sorun giderme)
+
+1. Railway → servis → **Deployments → Deploy Logs** açın (Build Logs değil). Başarılı açılışta sırayla şunlar görünür:
+   `[sys] veritabanı hazır` → `[bot] token geçerli → @botadi` → `[bot] çalışıyor — güncellemeler dinleniyor`.
+2. Telegram'da bota `/ping` yazın. `pong` geliyorsa bot ayakta; gelmiyorsa loglardaki son `[sys]`/`[bot]` satırı sebebi söyler.
+3. Tarayıcıda `PANEL_URL/healthz` açın: `bot.running`, `bot.username`, `bot.lastError` alanları durumu gösterir.
+4. Mesaj gönderince logda `[upd] message private:… /start` satırı çıkmalı. Çıkmıyorsa Telegram bu sürece ulaşmıyor demektir (yanlış token, 409 çakışma, servis kapalı).
+
+Sık sebepler: `BOT_TOKEN` yanlış/eksik · aynı token başka yerde (bilgisayarınız, eski deploy) çalışıyor (`409`) · `DATABASE_URL` eksik · servis replica sayısı 1'den fazla.
+
 ## 5. Veritabanı şeması ve migration notu
 
 Şema: `prisma/schema.prisma`. İlk migration: `prisma/migrations/0_init/migration.sql`.

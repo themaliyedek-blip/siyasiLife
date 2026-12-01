@@ -22,7 +22,10 @@ export async function showMenu(ctx: Context) {
 export function registerPlayer(bot: Telegraf) {
   bot.start(
     safe(async (ctx) => {
-      if (!isPrivate(ctx)) return;
+      if (!isPrivate(ctx)) {
+        await ctx.reply(`Destek talebi ve başvuru için bana özelden yazın: https://t.me/${ctx.botInfo.username}`);
+        return;
+      }
       await clearState(ctx.from!.id);
       await showMenu(ctx);
     }),

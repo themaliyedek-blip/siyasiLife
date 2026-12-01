@@ -10,6 +10,7 @@ import { pendingReport, staffPerformance, addStaff, removeStaff, setRolePermissi
 import { CATEGORY_LABEL, STATUS_LABEL, TicketError, closeTicket, forceClose, readTicket, ticketCounts, transferTicket } from "../services/ticketService";
 import { ScheduleError, broadcastNow, createSchedule, deleteSchedule } from "../services/broadcastService";
 import { limited } from "../services/telegramSend";
+import { botStatus } from "../status";
 
 type Authed = Request & { staff: Staff };
 
@@ -30,7 +31,7 @@ export function createWebApp(tg: Telegram) {
     next();
   });
 
-  app.get("/healthz", (_req, res) => void res.json({ ok: true }));
+  app.get("/healthz", (_req, res) => void res.json({ ok: true, bot: botStatus }));
 
   // Giriş: bot /panel komutuyla verilen tek kullanımlık bağlantı
   app.get("/login", async (req, res) => {

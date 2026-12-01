@@ -6,6 +6,7 @@ import { registerTicketStaff, staffFreeMessage } from "./ticketsStaff";
 import { registerWizard, onWizardState } from "./wizard";
 import { registerAdmin } from "./admin";
 import { errMsg, isPrivate, staffOf } from "./util";
+import { botStatus } from "../status";
 
 export function createBot() {
   const bot = new Telegraf(config.botToken());
@@ -13,6 +14,18 @@ export function createBot() {
   bot.catch((err, ctx) => {
     console.error(`[bot] ${ctx.updateType} işlenirken hata:`, err);
   });
+
+  // Gelen her güncellemeyi kaydeder (komut ve buton verisi; kullanıcı metni kasten yazılmaz).
+  bot.use(async (ctx, next) => {
+    botStatus.lastUpdateAt = new Date().toISOString();
+    const txt = (ctx.message as any)?.text as string | undefined;
+    const what = txt?.startsWith("/") ? txt.split(/\s/)[0] : (ctx.callbackQuery as any)?.data ?? (txt ? "[metin]" : "");
+    console.log(`[upd] ${ctx.updateType} ${ctx.chat?.type ?? "-"}:${ctx.chat?.id ?? "-"} from=${ctx.from?.id ?? "-"} ${what}`);
+    return next();
+  });
+
+  // Veritabanından bağımsız canlılık testi: bu cevap geliyorsa bot ayakta demektir.
+  bot.command("ping", (ctx) => ctx.reply("pong 🏓 bot çalışıyor"));
 
   bot.command("iptal", async (ctx) => {
     await clearState(ctx.from.id);
